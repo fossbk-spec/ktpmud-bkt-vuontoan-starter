@@ -111,16 +111,23 @@ try { db.exec('ALTER TABLE users ADD COLUMN email TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE users ADD COLUMN avatar TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE users ADD COLUMN google_id TEXT'); } catch (_) {}
 
-/** Đợt 2: nạp metadata bộ câu hỏi cho cả DB cũ (đã tạo ở Đợt 1) lẫn DB mới. */
+/** Nạp bổ sung bộ câu hỏi mẫu còn thiếu, an toàn với DB đã có dữ liệu. */
 function seedQuestionSets() {
-  const { c } = db.prepare('SELECT COUNT(*) AS c FROM question_sets').get();
-  if (c > 0) return;
   const seed = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
-  const ins = db.prepare(`INSERT OR IGNORE INTO question_sets (id,title,kind,lesson_id,star_reward,duration_minutes) VALUES (?,?,?,?,?,?)`);
-  for (const [id, set] of Object.entries(seed.questionSets)) {
-    ins.run(id, set.title || id, set.kind || 'exercise', set.lessonId || null,
-      set.kind === 'exam' ? 100 : 40, set.durationMinutes || 0);
-  }
+  const insSet = db.prepare(`INSERT OR IGNORE INTO question_sets (id,title,kind,lesson_id,star_reward,duration_minutes) VALUES (?,?,?,?,?,?)`);
+  const insQuestion = db.prepare(`INSERT OR IGNORE INTO questions (id,set_id,lesson_id,type,prompt,options_json,correct_answer,points,category,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  const tx = db.transaction(() => {
+    for (const [id, set] of Object.entries(seed.questionSets)) {
+      insSet.run(id, set.title || id, set.kind || 'exercise', set.lessonId || null,
+        set.kind === 'exam' ? 100 : 40, set.durationMinutes || 0);
+      (set.questions || []).forEach((q, i) => insQuestion.run(
+        q.id, id, set.lessonId || null, q.type, q.prompt,
+        q.options ? JSON.stringify(q.options) : null, String(q.correctAnswer),
+        q.points || 1, q.category || '', i + 1
+      ));
+    }
+  });
+  tx();
 }
 
 function seedIfEmpty() {

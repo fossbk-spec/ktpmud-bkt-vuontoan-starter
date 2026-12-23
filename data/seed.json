@@ -3019,6 +3019,77 @@
           "points": 5
         }
       ]
+    },
+    "bai-48-lam-tron-so": {
+      "lessonId": "bai-48",
+      "title": "Luyện tập: Làm tròn số đến hàng chục, hàng trăm",
+      "kind": "exercise",
+      "questions": [
+        {
+          "id": "round-48-01",
+          "type": "input",
+          "prompt": "Làm tròn số 34 đến hàng chục.",
+          "correctAnswer": "30",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-02",
+          "type": "input",
+          "prompt": "Làm tròn số 67 đến hàng chục.",
+          "correctAnswer": "70",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-03",
+          "type": "input",
+          "prompt": "Làm tròn số 125 đến hàng trăm.",
+          "correctAnswer": "100",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-04",
+          "type": "input",
+          "prompt": "Làm tròn số 178 đến hàng trăm.",
+          "correctAnswer": "200",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-05",
+          "type": "input",
+          "prompt": "Làm tròn số 349 đến hàng trăm.",
+          "correctAnswer": "300",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-06",
+          "type": "input",
+          "prompt": "Làm tròn số 562 đến hàng chục.",
+          "correctAnswer": "560",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-07",
+          "type": "input",
+          "prompt": "Làm tròn số 685 đến hàng chục.",
+          "correctAnswer": "690",
+          "points": 5,
+          "category": "Làm tròn số"
+        },
+        {
+          "id": "round-48-08",
+          "type": "input",
+          "prompt": "Làm tròn số 750 đến hàng trăm.",
+          "correctAnswer": "800",
+          "points": 5,
+          "category": "Làm tròn số"
+        }
+      ]
     }
   }
 }

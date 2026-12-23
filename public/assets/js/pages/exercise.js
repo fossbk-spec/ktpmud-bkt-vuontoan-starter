@@ -170,3 +170,112 @@ let activeInputId = 'math-input-3';
     const timerEl = document.getElementById('display-timer');
     if (timerEl) timerEl.textContent = `${m}:${s}`;
   }, 1000);
+
+
+/* Bộ luyện tập theo question-set (dùng cho bài 48: Làm tròn số). */
+(function initQuestionSetExercise() {
+  const params = new URLSearchParams(window.location.search);
+  const setId = params.get('set');
+  if (!setId) return; // Giữ nguyên phiếu luyện tập cũ nếu không truyền set.
+
+  const main = document.querySelector('main');
+  if (!main) return;
+
+  const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+
+  async function loadSet() {
+    main.innerHTML = `
+      <section class="max-w-4xl mx-auto w-full px-4 py-10 lg:py-14">
+        <div class="rounded-3xl bg-white p-8 text-center shadow-sm border border-emerald-100">
+          <p class="text-lg font-bold text-emerald-800">Đang tải bài luyện tập...</p>
+        </div>
+      </section>`;
+    try {
+      const data = await window.MathAPI.get(`/api/question-sets/${encodeURIComponent(setId)}/questions`);
+      renderSet(data.questions || []);
+    } catch (error) {
+      main.innerHTML = `
+        <section class="max-w-4xl mx-auto w-full px-4 py-10">
+          <div class="rounded-3xl bg-white p-8 shadow-sm border border-amber-200">
+            <h2 class="text-xl font-extrabold text-amber-800">Chưa mở được bài luyện tập</h2>
+            <p class="mt-2 text-slate-600">${escapeHtml(error.message)}</p>
+            <a href="muc-luc.html" class="inline-block mt-5 rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white">Quay lại Mục lục SGK</a>
+          </div>
+        </section>`;
+      if (error.message === 'Bạn chưa đăng nhập.') location.href = 'login.html';
+    }
+  }
+
+  function renderSet(questions) {
+    if (!questions.length) throw new Error('Bộ bài chưa có câu hỏi.');
+    document.title = 'Luyện tập làm tròn số — Vườn Toán Lớp 3';
+    const questionHtml = questions.map((q, index) => `
+      <label class="block rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+        <span class="flex items-center justify-between gap-3">
+          <span class="font-extrabold text-emerald-800">Câu ${index + 1}</span>
+          <span class="text-xs font-bold text-slate-500">${Number(q.points) || 0} điểm</span>
+        </span>
+        <span class="mt-3 block text-lg font-bold text-slate-800">${escapeHtml(q.prompt)}</span>
+        <input name="${escapeHtml(q.id)}" data-question-id="${escapeHtml(q.id)}" type="text" inputmode="numeric" autocomplete="off" required
+          class="mt-3 w-full rounded-xl border-2 border-slate-200 px-4 py-3 text-lg font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+          placeholder="Nhập kết quả làm tròn..." />
+      </label>`).join('');
+
+    main.innerHTML = `
+      <section class="max-w-4xl mx-auto w-full px-4 py-8 lg:py-12">
+        <div class="rounded-3xl bg-gradient-to-br from-emerald-50 to-amber-50 border border-emerald-100 p-6 lg:p-8">
+          <a href="muc-luc.html" class="text-sm font-bold text-emerald-700 hover:underline">← Quay lại Mục lục SGK</a>
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+            <span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-extrabold text-emerald-800">Bài 48</span>
+            <span class="text-sm font-semibold text-slate-600">${questions.length} câu hỏi</span>
+          </div>
+          <h1 class="mt-3 text-2xl lg:text-3xl font-black text-emerald-900">Làm tròn số đến hàng chục, hàng trăm</h1>
+          <p class="mt-2 text-slate-600">Đọc kỹ yêu cầu rồi nhập kết quả vào ô trống. Chúc em làm bài thật tốt!</p>
+        </div>
+        <form id="rounding-exercise-form" class="mt-6 space-y-4">
+          ${questionHtml}
+          <button type="submit" class="w-full rounded-2xl bg-emerald-600 px-6 py-4 text-lg font-extrabold text-white shadow-[0_5px_0_#065f32] transition hover:bg-emerald-700 active:translate-y-1 active:shadow-none">Nộp bài và xem kết quả</button>
+        </form>
+        <div id="rounding-result" class="hidden mt-6 rounded-2xl border p-5" aria-live="polite"></div>
+      </section>`;
+
+    document.getElementById('rounding-exercise-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector('button[type="submit"]');
+      const answers = {};
+      form.querySelectorAll('[data-question-id]').forEach((input) => { answers[input.dataset.questionId] = input.value.trim(); });
+      button.disabled = true;
+      button.textContent = 'Đang chấm bài...';
+      try {
+        const result = await window.MathAPI.post('/api/submissions', { setId, answers, durationSec: 0 });
+        const panel = document.getElementById('rounding-result');
+        panel.className = 'mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5';
+        panel.innerHTML = `
+          <h2 class="text-xl font-black text-emerald-900">${result.scorePercent >= 80 ? 'Giỏi lắm! 🎉' : result.scorePercent >= 50 ? 'Em làm khá tốt! 🌟' : 'Cố gắng thêm nhé! 💪'}</h2>
+          <p class="mt-2 text-emerald-900">Em làm đúng <strong>${result.correctCount}/${result.totalCount}</strong> câu, đạt <strong>${result.scorePercent}%</strong>.</p>
+          <p class="mt-1 text-emerald-800">${result.starsEarned ? `Em nhận thêm ${result.starsEarned} sao! ` : ''}Kết quả đã được lưu vào hồ sơ học tập.</p>
+          <div class="mt-4 space-y-2">${(result.detail || []).map((item, i) => `<p class="text-sm ${item.correct ? 'text-emerald-800' : 'text-rose-700'}">Câu ${i + 1}: ${item.correct ? 'Đúng ✓' : `Chưa đúng — đáp án: ${escapeHtml(item.correctAnswer)}`}</p>`).join('')}</div>
+          <button type="button" id="rounding-retry" class="mt-5 rounded-xl bg-emerald-700 px-5 py-3 font-bold text-white">Làm lại bài</button>`;
+        document.getElementById('rounding-retry').addEventListener('click', () => {
+          form.reset();
+          panel.classList.add('hidden');
+          panel.innerHTML = '';
+          button.disabled = false;
+          button.textContent = 'Nộp bài và xem kết quả';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (error) {
+        alert(`Chưa nộp được bài: ${error.message}`);
+        button.disabled = false;
+        button.textContent = 'Nộp bài và xem kết quả';
+        if (error.message === 'Bạn chưa đăng nhập.') location.href = 'login.html';
+      }
+    });
+  }
+
+  loadSet();
+})();
