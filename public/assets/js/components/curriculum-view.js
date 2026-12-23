@@ -65,6 +65,11 @@
       return { status: 'chua-bat-dau', icon: 'radio_button_unchecked', text: 'Chưa bắt đầu', isLocked: false, canPractice: true };
     }
 
+    // Bài 48 đã có bộ câu hỏi luyện tập làm tròn số được mở riêng.
+    if (lesson.number === 48) {
+      return { status: 'chua-bat-dau', icon: 'radio_button_unchecked', text: 'Đã mở luyện tập', isLocked: false, canPractice: true };
+    }
+
     // Tất cả các bài còn lại hiển thị "Sắp có"
     return { status: 'sap-co', icon: 'lock', text: 'Sắp có', isLocked: true, canPractice: false };
   }
@@ -225,11 +230,16 @@
 
     let actionsHtml = '';
     if (info.canPractice) {
+      const practiceLinks = `<div class="flex flex-col sm:flex-row gap-2.5 mt-2">
+            <a href="exercise.html?lesson=bai-${targetLesson.number}" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Luyện tập Cơ bản</a>
+            <a href="exercise.html?lesson=bai-${targetLesson.number}&level=nang-cao" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Nâng cao</a>
+          </div>`;
+      const estimatePracticeLink = /nhân|chia/i.test(targetLesson.title)
+        ? `<a href="exercise.html?mode=estimate-before-calculate" class="mt-2 block w-full py-3 px-4 rounded-xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold text-center transition-all">Ước lượng kết quả trước khi tính đúng</a>`
+        : '';
       actionsHtml = `
-        <div class="flex flex-col sm:flex-row gap-2.5 mt-2">
-          <a href="exercise.html?lesson=bai-${targetLesson.number}" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Luyện tập Cơ bản</a>
-          <a href="exercise.html?lesson=bai-${targetLesson.number}&level=nang-cao" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Nâng cao</a>
-        </div>
+        ${practiceLinks}
+        ${estimatePracticeLink}
         <div class="flex flex-col sm:flex-row gap-2.5">
           <a href="lesson.html?lesson=bai-${targetLesson.number}" class="flex-1 py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-center transition-all">Ôn bài SGK</a>
           <a href="game.html" class="flex-1 py-3 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-center transition-all">Trò chơi toán</a>

@@ -104,6 +104,13 @@ CREATE TABLE IF NOT EXISTS game_scores (
   duration_sec  INTEGER DEFAULT 0,
   created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE TABLE IF NOT EXISTS estimate_practice_progress (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  current_index INTEGER NOT NULL DEFAULT 0,
+  state_json TEXT NOT NULL DEFAULT '{}',
+  completed INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 `);
 
 // Migration an toàn cho DB cũ trên máy chủ / persistent disk
@@ -111,16 +118,23 @@ try { db.exec('ALTER TABLE users ADD COLUMN email TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE users ADD COLUMN avatar TEXT'); } catch (_) {}
 try { db.exec('ALTER TABLE users ADD COLUMN google_id TEXT'); } catch (_) {}
 
-/** Đợt 2: nạp metadata bộ câu hỏi cho cả DB cũ (đã tạo ở Đợt 1) lẫn DB mới. */
+/** Nạp bổ sung bộ câu hỏi mẫu còn thiếu, an toàn với DB đã có dữ liệu. */
 function seedQuestionSets() {
-  const { c } = db.prepare('SELECT COUNT(*) AS c FROM question_sets').get();
-  if (c > 0) return;
   const seed = JSON.parse(fs.readFileSync(SEED_PATH, 'utf8'));
-  const ins = db.prepare(`INSERT OR IGNORE INTO question_sets (id,title,kind,lesson_id,star_reward,duration_minutes) VALUES (?,?,?,?,?,?)`);
-  for (const [id, set] of Object.entries(seed.questionSets)) {
-    ins.run(id, set.title || id, set.kind || 'exercise', set.lessonId || null,
-      set.kind === 'exam' ? 100 : 40, set.durationMinutes || 0);
-  }
+  const insSet = db.prepare(`INSERT OR IGNORE INTO question_sets (id,title,kind,lesson_id,star_reward,duration_minutes) VALUES (?,?,?,?,?,?)`);
+  const insQuestion = db.prepare(`INSERT OR IGNORE INTO questions (id,set_id,lesson_id,type,prompt,options_json,correct_answer,points,category,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  const tx = db.transaction(() => {
+    for (const [id, set] of Object.entries(seed.questionSets)) {
+      insSet.run(id, set.title || id, set.kind || 'exercise', set.lessonId || null,
+        set.kind === 'exam' ? 100 : 40, set.durationMinutes || 0);
+      (set.questions || []).forEach((q, i) => insQuestion.run(
+        q.id, id, set.lessonId || null, q.type, q.prompt,
+        q.options ? JSON.stringify(q.options) : null, String(q.correctAnswer),
+        q.points || 1, q.category || '', i + 1
+      ));
+    }
+  });
+  tx();
 }
 
 function seedIfEmpty() {
@@ -161,6 +175,13 @@ function seedIfEmpty() {
 }
 seedIfEmpty();
 seedQuestionSets();
+// Dọn đúng bộ luyện tập làm tròn đã bị thêm nhầm; không đụng tới tài khoản hay tiến độ khác.
+try {
+  db.prepare("DELETE FROM questions WHERE set_id='bai-48-lam-tron-so'").run();
+  db.prepare("DELETE FROM question_sets WHERE id='bai-48-lam-tron-so'").run();
+} catch (e) {
+  console.warn('[DB] Không thể dọn bộ luyện tập làm tròn cũ:', e.message);
+}
 
 // Đảm bảo thông tin Cô Lan Anh (GV Chủ nhiệm minh họa) và học sinh luôn được cập nhật chính xác
 try {

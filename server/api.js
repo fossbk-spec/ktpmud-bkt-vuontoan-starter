@@ -8,6 +8,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const { setAuthCookie, clearAuthCookie, requireAuth, requireTeacher } = require('./auth');
+const estimatePractice = require('./estimate-practice');
 
 const router = express.Router();
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
@@ -158,6 +159,57 @@ router.get('/question-sets/:setId/questions', requireAuth, (req, res) => {
   const rows = db.prepare('SELECT id,type,prompt,options_json,points,category FROM questions WHERE set_id=? ORDER BY sort_order').all(req.params.setId);
   if (!rows.length) return res.status(404).json({ error: 'Không tìm thấy bộ câu hỏi.' });
   res.json({ setId: req.params.setId, questions: rows.map(r => ({ ...r, options: r.options_json ? JSON.parse(r.options_json) : undefined, options_json: undefined })) });
+});
+
+
+/* ---------------- Ước lượng trước khi tính đúng ---------------- */
+function getEstimateState(userId) {
+  const row=db.prepare('SELECT current_index,state_json,completed FROM estimate_practice_progress WHERE user_id=?').get(userId);
+  return row?{currentIndex:row.current_index,state:JSON.parse(row.state_json||'{}'),completed:!!row.completed}:{currentIndex:0,state:{},completed:false};
+}
+function saveEstimateState(userId,s) {
+ db.prepare(`INSERT INTO estimate_practice_progress(user_id,current_index,state_json,completed,updated_at) VALUES(?,?,?,?,datetime('now','localtime'))
+ ON CONFLICT(user_id) DO UPDATE SET current_index=excluded.current_index,state_json=excluded.state_json,completed=excluded.completed,updated_at=excluded.updated_at`)
+ .run(userId,s.currentIndex,JSON.stringify(s.state),s.completed?1:0);
+}
+function publicEstimateQuestion(index,state) {
+ const q=estimatePractice.FIXTURES[index]; if(!q)return null;
+ const p=state[q.id]||{};
+ return {id:q.id,operation:q.operation,prompt:q.prompt,estimateAccepted:!!p.estimateAccepted,
+   estimateFeedback:p.estimateFeedback||'',exactFeedback:p.exactFeedback||''};
+}
+router.get('/estimate-practice',requireAuth,(req,res)=>{
+ const s=getEstimateState(req.user.id);
+ const completedCount=estimatePractice.FIXTURES.filter(q=>s.state[q.id]?.exactSubmitted&&s.state[q.id]?.exactCorrect).length;
+ res.json({title:'Ước lượng kết quả trước khi tính đúng',totalCount:estimatePractice.FIXTURES.length,completedCount,completed:s.completed,
+   currentIndex:s.currentIndex,question:s.completed?null:publicEstimateQuestion(s.currentIndex,s.state)});
+});
+router.post('/estimate-practice/:questionId/estimate',requireAuth,(req,res)=>{
+ const index=estimatePractice.FIXTURES.findIndex(q=>q.id===req.params.questionId);
+ if(index<0)return res.status(404).json({error:'Không tìm thấy câu hỏi.'});
+ const s=getEstimateState(req.user.id);
+ if(s.completed||index!==s.currentIndex)return res.status(409).json({error:'Câu hỏi này không còn là câu hiện tại.'});
+ const q=estimatePractice.FIXTURES[index], grade=estimatePractice.gradeEstimate(q,req.body?.estimate);
+ if(!grade.valid)return res.status(400).json({error:grade.feedback});
+ const p=s.state[q.id]||{}; p.estimateSubmitted=true;p.estimateAccepted=grade.accepted;p.estimateFeedback=grade.feedback;
+ p.estimateRaw=String(req.body.estimate).slice(0,40);s.state[q.id]=p;saveEstimateState(req.user.id,s);
+ res.json({accepted:grade.accepted,feedback:grade.feedback,nextStep:grade.accepted?'calculate':'estimate'});
+});
+router.post('/estimate-practice/:questionId/calculate',requireAuth,(req,res)=>{
+ const index=estimatePractice.FIXTURES.findIndex(q=>q.id===req.params.questionId);
+ if(index<0)return res.status(404).json({error:'Không tìm thấy câu hỏi.'});
+ const s=getEstimateState(req.user.id);
+ if(s.completed||index!==s.currentIndex)return res.status(409).json({error:'Câu hỏi này không còn là câu hiện tại.'});
+ const q=estimatePractice.FIXTURES[index],p=s.state[q.id]||{};
+ if(!p.estimateAccepted)return res.status(403).json({error:'Em cần có ước lượng hợp lý trước khi tính chính xác.'});
+ const grade=estimatePractice.gradeExact(q,req.body?.answer);
+ if(!grade.valid)return res.status(400).json({error:grade.feedback});
+ p.exactSubmitted=true;p.exactCorrect=grade.correct;p.exactFeedback=grade.feedback;p.exactRaw=String(req.body.answer).slice(0,40);s.state[q.id]=p;
+ if(grade.correct)s.currentIndex=Math.min(index+1,estimatePractice.FIXTURES.length);
+ s.completed=s.currentIndex>=estimatePractice.FIXTURES.length;saveEstimateState(req.user.id,s);
+ const completedCount=estimatePractice.FIXTURES.filter(x=>s.state[x.id]?.exactSubmitted&&s.state[x.id]?.exactCorrect).length;
+ res.json({correct:grade.correct,feedback:grade.feedback,completed:s.completed,completedCount,totalCount:estimatePractice.FIXTURES.length,
+   question:s.completed?null:publicEstimateQuestion(s.currentIndex,s.state)});
 });
 
 /* ---------------- Nộp bài & chấm điểm trên server ---------------- */

@@ -170,3 +170,47 @@ let activeInputId = 'math-input-3';
     const timerEl = document.getElementById('display-timer');
     if (timerEl) timerEl.textContent = `${m}:${s}`;
   }, 1000);
+
+
+/* Ước lượng trước khi tính đúng — bổ sung trong luồng trang luyện tập hiện có. */
+(function initEstimatePractice() {
+ const params=new URLSearchParams(location.search);
+ if(params.get('mode')!=='estimate-before-calculate')return;
+ const main=document.querySelector('main');if(!main)return;
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let current=null,completedCount=0,totalCount=12;
+ function shell(html){main.innerHTML=`<section class="max-w-4xl mx-auto w-full px-4 py-8 lg:py-12">${html}</section>`;}
+ function render(q){
+  current=q;const pct=Math.round(completedCount/totalCount*100);
+  shell(`<div class="rounded-3xl bg-gradient-to-br from-emerald-50 to-amber-50 border border-emerald-100 p-6 lg:p-8">
+   <a href="muc-luc.html" class="text-sm font-bold text-emerald-700 hover:underline">← Quay lại Mục lục SGK</a>
+   <div class="mt-4 flex flex-wrap items-center justify-between gap-3"><span class="rounded-full bg-emerald-100 px-3 py-1 text-sm font-extrabold text-emerald-800">Luyện tập nhân và chia</span><span class="text-sm font-semibold text-slate-600">Đã hoàn thành ${completedCount}/${totalCount} câu</span></div>
+   <div class="mt-3 h-2 overflow-hidden rounded-full bg-white" role="progressbar" aria-label="Tiến độ bài luyện tập" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="h-full rounded-full bg-emerald-500" style="width:${pct}%"></div></div>
+   <h1 class="mt-4 text-2xl lg:text-3xl font-black text-emerald-900">Ước lượng kết quả trước khi tính đúng</h1><p class="mt-2 text-slate-600">Hãy ước lượng trước. Khi ước lượng hợp lý, em mới mở được bước tính chính xác.</p></div>
+   <article class="mt-6 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm">
+    <p class="text-sm font-extrabold text-emerald-700">Câu ${completedCount+1}/${totalCount} · ${q.operation==='multiply'?'Phép nhân':'Phép chia'}</p><h2 class="mt-2 text-2xl font-black text-slate-800">${esc(q.prompt)} = ?</h2>
+    <section class="mt-5 rounded-xl bg-emerald-50 p-4"><h3 class="font-extrabold text-emerald-900">Bước 1. Ước lượng</h3><p class="mt-1 text-sm text-slate-700">Nhập một số gần đúng hoặc một khoảng, ví dụ: 280 hoặc 280-320.</p>
+     <form id="estimate-form" class="mt-3 flex flex-col gap-3 sm:flex-row"><label for="estimate-answer" class="sr-only">Kết quả ước lượng hoặc khoảng hợp lý</label><input id="estimate-answer" type="text" inputmode="decimal" autocomplete="off" required maxlength="40" class="min-w-0 flex-1 rounded-xl border-2 border-slate-200 px-4 py-3 text-lg font-bold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" placeholder="Ví dụ: 300 hoặc 280-320" ${q.estimateAccepted?'disabled':''}><button type="submit" class="rounded-xl bg-emerald-600 px-5 py-3 font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60" ${q.estimateAccepted?'disabled':''}>Kiểm tra ước lượng</button></form>
+     <p id="estimate-feedback" class="mt-3 text-sm font-bold" aria-live="polite">${esc(q.estimateFeedback)}</p></section>
+    <section id="calculate-section" class="mt-4 rounded-xl border border-slate-200 p-4 ${q.estimateAccepted?'':'opacity-50'}"><h3 class="font-extrabold text-slate-900">Bước 2. Tính chính xác</h3><p class="mt-1 text-sm text-slate-600">${q.estimateAccepted?'Ước lượng hợp lý rồi! Bây giờ em hãy tính chính xác.':'Hoàn thành bước ước lượng hợp lý để mở phần này.'}</p>
+     <form id="calculate-form" class="mt-3 flex flex-col gap-3 sm:flex-row"><label for="exact-answer" class="sr-only">Kết quả phép tính chính xác</label><input id="exact-answer" type="text" inputmode="numeric" autocomplete="off" required maxlength="40" class="min-w-0 flex-1 rounded-xl border-2 border-slate-200 px-4 py-3 text-lg font-bold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" placeholder="${q.operation==='divide'?'Ví dụ: 19 dư 5':'Nhập kết quả chính xác'}" ${q.estimateAccepted?'':'disabled'}><button type="submit" class="rounded-xl bg-sky-600 px-5 py-3 font-extrabold text-white hover:bg-sky-700 disabled:opacity-60" ${q.estimateAccepted?'':'disabled'}>Kiểm tra kết quả</button></form>
+     <p id="exact-feedback" class="mt-3 text-sm font-bold" aria-live="polite">${esc(q.exactFeedback)}</p></section></article>`);
+  document.getElementById('estimate-form').addEventListener('submit',submitEstimate);
+  document.getElementById('calculate-form').addEventListener('submit',submitExact);
+ }
+ async function submitEstimate(e){
+  e.preventDefault();const input=document.getElementById('estimate-answer'),btn=e.currentTarget.querySelector('button'),msg=document.getElementById('estimate-feedback');btn.disabled=true;
+  try{const r=await window.MathAPI.post(`/api/estimate-practice/${encodeURIComponent(current.id)}/estimate`,{estimate:input.value});msg.textContent=r.feedback;msg.className=`mt-3 text-sm font-bold ${r.accepted?'text-emerald-700':'text-amber-700'}`;
+   if(r.accepted){input.disabled=true;btn.textContent='Đã qua bước ước lượng';const sec=document.getElementById('calculate-section');sec.classList.remove('opacity-50');sec.querySelector('p').textContent='Ước lượng hợp lý rồi! Bây giờ em hãy tính chính xác.';sec.querySelector('input').disabled=false;sec.querySelector('button').disabled=false;sec.querySelector('input').focus();}else btn.disabled=false;
+  }catch(err){msg.textContent=err.message;msg.className='mt-3 text-sm font-bold text-rose-700';btn.disabled=false;}
+ }
+ async function submitExact(e){
+  e.preventDefault();const input=document.getElementById('exact-answer'),btn=e.currentTarget.querySelector('button'),msg=document.getElementById('exact-feedback');btn.disabled=true;
+  try{const r=await window.MathAPI.post(`/api/estimate-practice/${encodeURIComponent(current.id)}/calculate`,{answer:input.value});msg.textContent=r.feedback;msg.className=`mt-3 text-sm font-bold ${r.correct?'text-emerald-700':'text-rose-700'}`;
+   if(r.correct){completedCount=r.completedCount;if(r.completed)done();else render(r.question);}else btn.disabled=false;
+  }catch(err){msg.textContent=err.message;msg.className='mt-3 text-sm font-bold text-rose-700';btn.disabled=false;}
+ }
+ function done(){shell(`<div class="rounded-3xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-amber-50 p-8 text-center"><p class="text-4xl" aria-hidden="true">🎉</p><h1 class="mt-3 text-2xl font-black text-emerald-900">Em đã hoàn thành bài luyện tập!</h1><p class="mt-2 text-slate-700">Em đã ước lượng trước rồi mới tính chính xác đủ ${totalCount} câu.</p><a href="muc-luc.html" class="mt-6 inline-flex rounded-xl bg-emerald-600 px-5 py-3 font-bold text-white">Quay lại Mục lục SGK</a></div>`);}
+ async function load(){try{const d=await window.MathAPI.get('/api/estimate-practice');totalCount=d.totalCount;completedCount=d.completedCount;if(d.completed)done();else render(d.question);}catch(err){shell(`<div class="rounded-2xl border border-amber-200 bg-white p-6"><h1 class="text-xl font-black text-amber-800">Chưa mở được bài luyện tập</h1><p class="mt-2 text-slate-600">${esc(err.message)}</p><a href="muc-luc.html" class="mt-5 inline-block font-bold text-emerald-700">Quay lại Mục lục SGK</a></div>`);if(err.message==='Bạn chưa đăng nhập.')location.href='login.html';}}
+ load();
+})();

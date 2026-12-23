@@ -1,0 +1,20 @@
+name: Node.js CI
+on:
+  push:
+    branches: [ "submit/hoang_mai_toan-10" ]
+  pull_request:
+    branches: [ "main", "submit/hoang_mai_toan-10" ]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
