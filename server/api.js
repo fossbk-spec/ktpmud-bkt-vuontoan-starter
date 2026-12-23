@@ -8,6 +8,8 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const { setAuthCookie, clearAuthCookie, requireAuth, requireTeacher } = require('./auth');
+const { randomUUID } = require('crypto');
+const { generateMathProblem, scoreMathAnswer } = require('./math-logic');
 
 const router = express.Router();
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
@@ -159,6 +161,188 @@ router.get('/question-sets/:setId/questions', requireAuth, (req, res) => {
   if (!rows.length) return res.status(404).json({ error: 'Không tìm thấy bộ câu hỏi.' });
   res.json({ setId: req.params.setId, questions: rows.map(r => ({ ...r, options: r.options_json ? JSON.parse(r.options_json) : undefined, options_json: undefined })) });
 });
+
+/* Kiểm tra nhanh tình trạng server (dùng khi deploy để hosting tự giám sát) */
+/* ---------------- Bài toán ngẫu nhiên & chấm ước lượng ---------------- */
+// Đáp án được giữ ở server; trình duyệt chỉ nhận nội dung câu hỏi và toán hạng.
+const mathChallenges = new Map();
+const MATH_CHALLENGE_TTL_MS = 30 * 60 * 1000;
+const MAX_MATH_CHALLENGES = 1000;
+
+function cleanupMathChallenges(now = Date.now()) {
+  for (const [id, challenge] of mathChallenges) {
+    if (challenge.expiresAt <= now) mathChallenges.delete(id);
+  }
+  while (mathChallenges.size > MAX_MATH_CHALLENGES) {
+    mathChallenges.delete(mathChallenges.keys().next().value);
+  }
+}
+
+router.get('/math/generate', requireAuth, (req, res) => {
+  try {
+    cleanupMathChallenges();
+
+    const problem = generateMathProblem(Math.random, {
+      useFixtures: true,
+    });
+
+    const questionId = randomUUID();
+
+    mathChallenges.set(questionId, {
+      ...problem,
+      userId: req.user.id,
+      expiresAt: Date.now() + MATH_CHALLENGE_TTL_MS,
+    });
+
+    return res.json({
+      questionId,
+      question: {
+        a: problem.a,
+        b: problem.b,
+        operator: problem.operator,
+        prompt: problem.prompt,
+      },
+    });
+  } catch (error) {
+    console.error('[Math Generate Error]:', error);
+
+    return res.status(500).json({
+      error: 'Không thể tạo bài toán.',
+    });
+  }
+});
+
+router.post('/math/score', requireAuth, (req, res) => {
+  try {
+    const { questionId, uoc_luong, ket_qua_dung } = req.body;
+
+    if (!questionId) {
+      return res.status(400).json({
+        error: 'Thiếu mã câu hỏi.',
+      });
+    }
+
+    cleanupMathChallenges();
+
+    const challenge = mathChallenges.get(String(questionId));
+
+    if (!challenge || challenge.userId !== req.user.id) {
+      return res.status(400).json({
+        error: 'Câu hỏi không hợp lệ hoặc đã hết hạn.',
+      });
+    }
+
+    const result = scoreMathAnswer({
+      a: challenge.a,
+      b: challenge.b,
+      operator: challenge.operator,
+      uoc_luong,
+      ket_qua_dung,
+    });
+
+    const questionText = challenge.prompt;
+
+    db.prepare(`
+      INSERT INTO estimate_attempts (
+        user_id,
+        question_id,
+        question_text,
+        a,
+        b,
+        operator,
+        uoc_luong,
+        ket_qua_dung,
+        expected_estimate,
+        expected_result,
+        estimate_correct,
+        exact_correct,
+        score
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      req.user.id,
+      String(questionId),
+      questionText,
+      challenge.a,
+      challenge.b,
+      challenge.operator,
+      Number(uoc_luong),
+      Number(ket_qua_dung),
+      result.expectedEstimate,
+      result.expectedResult,
+      Number(result.estimateCorrect),
+      Number(result.exactCorrect),
+      result.score
+    );
+
+    mathChallenges.delete(String(questionId));
+
+    return res.json({
+      questionId,
+      ...result,
+    });
+  } catch (error) {
+    console.error('[Math Score Error]:', error);
+
+    return res.status(400).json({
+      error: error.message || 'Không thể chấm bài.',
+    });
+  }
+});
+
+/* ---------------- Lịch sử làm bài toán ước lượng ---------------- */
+router.get('/math/history', requireAuth, (req, res) => {
+  try {
+    const rows = db.prepare(`
+      SELECT
+        id,
+        question_id,
+        question_text,
+        a,
+        b,
+        operator,
+        uoc_luong,
+        ket_qua_dung,
+        expected_estimate,
+        expected_result,
+        estimate_correct,
+        exact_correct,
+        score,
+        created_at
+      FROM estimate_attempts
+      WHERE user_id = ?
+      ORDER BY created_at DESC, id DESC
+      LIMIT 50
+    `).all(req.user.id);
+
+    // Trả cùng tên trường với POST /api/math/score để giao diện dùng chung một kiểu dữ liệu.
+    const history = rows.map((row) => ({
+      id: row.id,
+      questionId: row.question_id,
+      prompt: row.question_text,
+      a: row.a,
+      b: row.b,
+      operator: row.operator,
+      uoc_luong: row.uoc_luong,
+      ket_qua_dung: row.ket_qua_dung,
+      ket_qua_uoc_luong: row.expected_estimate,
+      ket_qua_chinh_xac: row.expected_result,
+      uoc_luong_dung: row.estimate_correct === 1,
+      tinh_dung: row.exact_correct === 1,
+      diem: row.score,
+      createdAt: row.created_at,
+    }));
+
+    return res.json({ history });
+  } catch (error) {
+    console.error('[Math History Error]:', error);
+
+    return res.status(500).json({
+      error: 'Không thể tải lịch sử làm bài.',
+    });
+  }
+});
+
 
 /* ---------------- Nộp bài & chấm điểm trên server ---------------- */
 // Metadata bộ bài lấy từ bảng question_sets (giáo viên tạo bộ mới là nộp/chấm được ngay)
