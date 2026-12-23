@@ -1,32 +1,52 @@
-# YÊU CẦU DỰ ÁN & TIÊU CHÍ NGHIỆM THU - TRACK B
+# YÊU CẦU DỰ ÁN & TIÊU CHÍ NGHIỆM THU — TRACK B
 
-## 1. Mục tiêu mở rộng
-Bổ sung dạng bài "Ước lượng kết quả trước khi tính đúng" cho các phép nhân/chia.
+## 1. Mục tiêu
 
-## 2. Tiêu chí nghiệm thu (Acceptance Criteria)
-* B-01: Dạng bài mới truy cập được từ luồng học hiện có.
-* B-02: Có tối thiểu 12 fixture/câu hỏi synthetic tái lập được.
-* B-03: Quy tắc tạo và chấm ước lượng được mô tả rõ, tất định (deterministic).
-* B-04: API không trả đáp án đúng trước khi nộp.
-* B-05: Server chấm và lưu kết quả; refresh không mất trạng thái.
-* B-06: Có feedback phân biệt "ước lượng hợp lý" với "kết quả chính xác".
-* B-07: Không sửa server/auth.js, session, tài khoản mẫu.
-* B-08: Có test tự động (normal, boundary, invalid, scoring).
-* B-09: Bổ sung lệnh `npm test`; chạy đạt từ clean checkout.
-* B-10: Bổ sung CI chạy `npm ci` và `npm test` trên Pull Request.
-* B-11: Không dùng PII/secret.
-* B-12: Giao diện dùng được bằng bàn phím.
+Bổ sung bài luyện tập **“Ước lượng kết quả trước khi tính đúng”** cho phép nhân và phép chia vào luồng học hiện có. Học sinh phải hoàn thành bước ước lượng hợp lý trước khi chuyển sang bước tính kết quả chính xác.
 
-## 3. Quy tắc tạo và chấm điểm (Thuật toán Ước lượng)
-Hệ thống xử lý chấm điểm khoảng (range) theo quy tắc tất định sau:
-* **Tạo câu hỏi (Fixtures):** Khi tạo câu hỏi, khoảng ước lượng hợp lệ được mã hóa thành chuỗi theo định dạng `cận_dưới-cận_trên` và lưu trực tiếp vào trường `correct_answer` trong cơ sở dữ liệu (Ví dụ: `"40-50"`).
-* **Định dạng Input:** Người dùng chỉ được nhập một số nguyên (ví dụ: `45`).
-* **Chấm điểm:** Server nhận chuỗi đáp án của người dùng. Nếu là câu hỏi ước lượng, hệ thống sẽ parse chuỗi `correct_answer` ra hai số nguyên (min, max). Nếu số người dùng nhập thỏa mãn `min <= input <= max`, hệ thống ghi nhận là Hợp lý.
+## 2. Tiêu chí nghiệm thu
 
-## 4. Kế hoạch Test (Dự kiến)
-1. Input bình thường: Nhập số nguyên nằm TRONG khoảng ước lượng (chấm Đúng).
-2. Input biên: Nhập số nguyên BẰNG đúng cận dưới hoặc cận trên (chấm Đúng).
-3. Input sai: Nhập số nguyên NẰM NGOÀI khoảng ước lượng (chấm Sai).
-4. Input lỗi: Bỏ trống ô nhập (validation ở frontend và backend chặn lại).
-5. Input lỗi: Nhập chữ cái, ký tự đặc biệt, hoặc số thập phân.
-6. Hồi quy (Regression): Test lại các câu hỏi cũ (input, multiple-choice) để đảm bảo logic chấm mới không làm hỏng bài cũ.
+| ID | Tiêu chí |
+|---|---|
+| B-01 | Dạng bài mới truy cập được từ luồng học hiện có, không phải trang demo rời. |
+| B-02 | Có tối thiểu 12 fixture/câu hỏi synthetic, cố định và tái lập được. |
+| B-03 | Quy tắc tạo câu hỏi và chấm ước lượng được mô tả rõ, tất định và có thể kiểm thử. |
+| B-04 | API không gửi đáp án ước lượng mục tiêu hoặc kết quả chính xác trước thời điểm cần thiết. |
+| B-05 | Server chấm và lưu tiến độ/kết quả; tải lại trang khôi phục trạng thái đã lưu. |
+| B-06 | Feedback phân biệt rõ bước “ước lượng hợp lý” và bước “kết quả chính xác”. |
+| B-07 | Không sửa `server/auth.js`, cơ chế session hoặc tài khoản mẫu. |
+| B-08 | Có test tự động cho trường hợp thông thường, biên, đầu vào không hợp lệ và chấm kết quả. |
+| B-09 | Lệnh `npm test` chạy được từ checkout có dependencies cài theo lockfile. |
+| B-10 | CI cài dependencies bằng `npm ci` và chạy `npm test` trên Pull Request. |
+| B-11 | Không đưa PII hoặc secret vào fixture, test hay tài liệu. |
+| B-12 | Luồng chính sử dụng được bằng bàn phím và lỗi nhập liệu có thông báo dễ hiểu. |
+
+## 3. Quy tắc tạo và chấm ước lượng
+
+### 3.1. Phép nhân
+
+Làm tròn thừa số có nhiều chữ số đến hàng chục gần nhất; giữ nguyên thừa số một chữ số. Giá trị ước lượng mục tiêu và sai số cho phép được định nghĩa cố định trong từng fixture.
+
+### 3.2. Phép chia
+
+Thay số bị chia bằng một bội số thuận tiện gần đó của số chia để tạo phép chia dễ ước lượng. Giá trị mục tiêu và sai số cho phép được định nghĩa cố định trong fixture.
+
+### 3.3. Chấm bước ước lượng
+
+Server kiểm tra đầu vào bằng hàm chấm trong `server/estimate-practice.js`. Một giá trị nhập được chấp nhận nếu nằm trong khoảng mục tiêu cộng/trừ sai số cho phép. Nếu đầu vào là một khoảng hợp lệ được hỗ trợ, khoảng nhập phải giao với khoảng chấp nhận. Việc parse và chấm phải xử lý đầu vào rỗng/sai định dạng theo hướng từ chối.
+
+### 3.4. Chấm kết quả chính xác
+
+Sau khi bước ước lượng được chấp nhận, học sinh mới được gửi kết quả tính chính xác. Server đối chiếu với đáp án fixture và cập nhật tiến độ; client không được tự quyết định kết quả đúng/sai.
+
+## 4. Luồng và dữ liệu
+
+- `GET /api/estimate-practice`: lấy câu hỏi/trạng thái, không tiết lộ đáp án mục tiêu hoặc đáp án chính xác.
+- `POST /api/estimate-practice/:questionId/estimate`: nộp bước ước lượng.
+- `POST /api/estimate-practice/:questionId/calculate`: nộp kết quả chính xác sau bước ước lượng.
+- Bảng `estimate_practice_progress` lưu tiến độ theo user để khôi phục sau khi refresh.
+- Giao diện được mở từ các bài phép nhân/phép chia trong chương trình học hiện tại.
+
+## 5. Bằng chứng nghiệm thu
+
+Dùng `npm test` để chạy test tự động. Kết quả test, phiên bản Node.js, commit SHA, thử nghiệm giao diện/bàn phím và trạng thái CI phải được ghi riêng trong `TEST_REPORT.md` sau khi có bằng chứng thực tế. Không coi kế hoạch kiểm thử là kết quả kiểm thử.
