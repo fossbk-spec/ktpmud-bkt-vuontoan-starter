@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {FIXTURES,parseEstimate,gradeEstimate,gradeExact}=require('../server/estimate-practice');
+test('B-02: at least 12 deterministic synthetic fixtures with unique IDs',()=>{assert.ok(FIXTURES.length>=12);assert.equal(new Set(FIXTURES.map(x=>x.id)).size,FIXTURES.length);});
+test('B-03: estimate scoring is deterministic and accepts boundaries/ranges',()=>{const q=FIXTURES[0];assert.equal(gradeEstimate(q,'300').accepted,true);assert.equal(gradeEstimate(q,'280').accepted,true);assert.equal(gradeEstimate(q,'320').accepted,true);assert.equal(gradeEstimate(q,'280-320').accepted,true);assert.equal(gradeEstimate(q,'321').accepted,false);});
+test('B-08: invalid and boundary estimate input',()=>{assert.deepEqual(parseEstimate('280-320'),{min:280,max:320});assert.equal(parseEstimate('320-280'),null);assert.equal(parseEstimate(''),null);assert.equal(parseEstimate('NaN'),null);assert.equal(parseEstimate('x'.repeat(41)),null);assert.equal(gradeEstimate(FIXTURES[0],'abc').valid,false);});
+test('B-08: exact scoring for multiplication and division',()=>{assert.equal(gradeExact(FIXTURES[0],'288').correct,true);assert.equal(gradeExact(FIXTURES[0],'289').correct,false);assert.equal(gradeExact(FIXTURES[6],'19 dư 5').correct,true);assert.equal(gradeExact(FIXTURES[6],'19').correct,false);assert.equal(gradeExact(FIXTURES[6],'abc').valid,false);});

@@ -104,6 +104,13 @@ CREATE TABLE IF NOT EXISTS game_scores (
   duration_sec  INTEGER DEFAULT 0,
   created_at    TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
+CREATE TABLE IF NOT EXISTS estimate_practice_progress (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  current_index INTEGER NOT NULL DEFAULT 0,
+  state_json TEXT NOT NULL DEFAULT '{}',
+  completed INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
 `);
 
 // Migration an toàn cho DB cũ trên máy chủ / persistent disk
@@ -168,6 +175,13 @@ function seedIfEmpty() {
 }
 seedIfEmpty();
 seedQuestionSets();
+// Dọn đúng bộ luyện tập làm tròn đã bị thêm nhầm; không đụng tới tài khoản hay tiến độ khác.
+try {
+  db.prepare("DELETE FROM questions WHERE set_id='bai-48-lam-tron-so'").run();
+  db.prepare("DELETE FROM question_sets WHERE id='bai-48-lam-tron-so'").run();
+} catch (e) {
+  console.warn('[DB] Không thể dọn bộ luyện tập làm tròn cũ:', e.message);
+}
 
 // Đảm bảo thông tin Cô Lan Anh (GV Chủ nhiệm minh họa) và học sinh luôn được cập nhật chính xác
 try {

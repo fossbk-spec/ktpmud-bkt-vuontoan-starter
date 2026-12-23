@@ -230,14 +230,16 @@
 
     let actionsHtml = '';
     if (info.canPractice) {
-      const practiceLinks = targetLesson.number === 48
-        ? `<div class="mt-2"><a href="exercise.html?set=bai-48-lam-tron-so" class="block w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Bắt đầu luyện tập làm tròn số</a></div>`
-        : `<div class="flex flex-col sm:flex-row gap-2.5 mt-2">
+      const practiceLinks = `<div class="flex flex-col sm:flex-row gap-2.5 mt-2">
             <a href="exercise.html?lesson=bai-${targetLesson.number}" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Luyện tập Cơ bản</a>
             <a href="exercise.html?lesson=bai-${targetLesson.number}&level=nang-cao" class="flex-1 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-center shadow-md active:translate-y-0.5 transition-all">Nâng cao</a>
           </div>`;
+      const estimatePracticeLink = /nhân|chia/i.test(targetLesson.title)
+        ? `<a href="exercise.html?mode=estimate-before-calculate" class="mt-2 block w-full py-3 px-4 rounded-xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-extrabold text-center transition-all">Ước lượng kết quả trước khi tính đúng</a>`
+        : '';
       actionsHtml = `
         ${practiceLinks}
+        ${estimatePracticeLink}
         <div class="flex flex-col sm:flex-row gap-2.5">
           <a href="lesson.html?lesson=bai-${targetLesson.number}" class="flex-1 py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-center transition-all">Ôn bài SGK</a>
           <a href="game.html" class="flex-1 py-3 px-4 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-center transition-all">Trò chơi toán</a>
